@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +41,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ifpe.recycly.data.Material
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
+import android.location.Geocoder
+import android.os.Build
+import java.util.Locale
 import com.ifpe.recycly.ui.theme.BodyGreen
 import com.ifpe.recycly.ui.theme.BrandCream
 import com.ifpe.recycly.ui.theme.BrandDeep
@@ -63,6 +74,12 @@ fun PostScreen(
     var descricao by remember { mutableStateOf("") }
     var quantidade by remember { mutableStateOf("") }
     var localizacao by remember { mutableStateOf("") }
+    var cidade by remember { mutableStateOf("") }
+    var bairro by remember { mutableStateOf("") }
+    var rua by remember { mutableStateOf("") }
+    var selectedPoint by remember { mutableStateOf<LatLng?>(null) }
+    var showMapPicker by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     var posted by remember { mutableStateOf(false) }
 
     val catOpts = listOf(
@@ -94,6 +111,50 @@ fun PostScreen(
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Text("Ver minha postagem", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            }
+        }
+        return
+    }
+
+    if (showMapPicker) {
+        val cameraState = rememberCameraPositionState {
+            position = CameraPosition.fromLatLngZoom(LatLng(-23.5505, -46.6333), 12f)
+        }
+        Box(Modifier.fillMaxSize().background(BrandCream)) {
+            GoogleMap(
+                modifier = Modifier.fillMaxSize(),
+                cameraPositionState = cameraState,
+                onMapClick = { point ->
+                    selectedPoint = point
+                    val geocoder = Geocoder(context, Locale("pt", "BR"))
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        geocoder.getFromLocation(point.latitude, point.longitude, 1) { results ->
+                            results.firstOrNull()?.let { address ->
+                                cidade = address.locality ?: address.subAdminArea ?: cidade
+                                bairro = address.subLocality ?: address.subAdminArea ?: bairro
+                                rua = listOfNotNull(address.thoroughfare, address.subThoroughfare).joinToString(", ")
+                            }
+                        }
+                    } else {
+                        @Suppress("DEPRECATION")
+                        val address = runCatching { geocoder.getFromLocation(point.latitude, point.longitude, 1)?.firstOrNull() }.getOrNull()
+                        address?.let {
+                            cidade = it.locality ?: it.subAdminArea ?: cidade
+                            bairro = it.subLocality ?: it.subAdminArea ?: bairro
+                            rua = listOfNotNull(it.thoroughfare, it.subThoroughfare).joinToString(", ")
+                        }
+                    }
+                }
+            ) {
+                selectedPoint?.let { Marker(state = MarkerState(it), title = "Local do material") }
+            }
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.White).padding(16.dp)) {
+                Text(if (selectedPoint == null) "Toque no ponto da rua onde deixará o material" else "Ponto selecionado", color = BrandDeep)
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { showMapPicker = false }, enabled = selectedPoint != null, modifier = Modifier.fillMaxWidth()) {
+                    Text("Confirmar localização")
+                }
+                Text("Voltar", Modifier.align(Alignment.CenterHorizontally).clickable { showMapPicker = false }.padding(8.dp), color = MutedGray)
             }
         }
         return
@@ -181,14 +242,17 @@ fun PostScreen(
                 Column {
                     FieldLabel("Localização")
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(Color.White).padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("📍")
-                        Spacer(Modifier.width(12.dp))
-                        StyledInput(localizacao, { localizacao = it }, "Informe bairro e cidade")
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { showMapPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (selectedPoint == null) "📍 Escolher ponto no mapa" else "📍 Ponto selecionado · alterar")
+                        }
+                        Text("Ou informe o endereço completo:", color = MutedGray, fontSize = 12.sp)
+                        StyledInput(cidade, { cidade = it; selectedPoint = null }, "Cidade")
+                        StyledInput(bairro, { bairro = it; selectedPoint = null }, "Bairro")
+                        StyledInput(rua, { rua = it; selectedPoint = null }, "Rua e número")
+                        if (selectedPoint != null) {
+                            Text("${cidade.ifBlank { "Local selecionado" }} · ${bairro} · ${rua}", color = BodyGreen, fontSize = 13.sp)
+                        }
                     }
                 }
 
@@ -239,7 +303,9 @@ fun PostScreen(
                 .systemBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            val enabled = categoria.isNotEmpty() && tipo.isNotEmpty() && localizacao.isNotBlank()
+            val hasAddress = cidade.isNotBlank() && bairro.isNotBlank() && rua.isNotBlank()
+            val hasLocation = selectedPoint != null || hasAddress
+            val enabled = categoria.isNotEmpty() && tipo.isNotEmpty() && hasLocation
             Button(
                 onClick = {
                     if (enabled) {
@@ -248,14 +314,16 @@ fun PostScreen(
                             tipo = tipo,
                             descricao = if (descricao.isBlank()) "Sem descrição" else descricao,
                             quantidade = if (quantidade.isBlank()) "~5 kg" else quantidade,
-                            bairro = localizacao,
-                            cidade = "",
+                            bairro = bairro,
+                            cidade = cidade,
                             distancia = "",
                             tempo = "Agora",
                             categoria = categoria,
                             usuario = "Você",
                             avatar = "VC",
-                            endereco = localizacao
+                            endereco = rua,
+                            latitude = selectedPoint?.latitude,
+                            longitude = selectedPoint?.longitude
                         )
                         onMaterialCreated?.invoke(newMat)
                         posted = true
