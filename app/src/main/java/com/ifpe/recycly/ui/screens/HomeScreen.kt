@@ -88,6 +88,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 fun HomeScreen(
     materials: List<Material>,
     onMaterialClick: (Material) -> Unit,
+    onRemoveMaterial: (Material) -> Unit,
     onAddClick: () -> Unit,
     onProfileClick: () -> Unit
 ) {
@@ -312,7 +313,7 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(filteredMaterials, key = { it.id }) { m ->
-                            MaterialCard(m) { onMaterialClick(m) }
+                            MaterialCard(m, onClick = { onMaterialClick(m) }, onRemove = { onRemoveMaterial(m) })
                         }
                     }
                 }
@@ -343,13 +344,12 @@ fun HomeScreen(
 }
 
 @Composable
-private fun MaterialCard(m: Material, onClick: () -> Unit) {
+private fun MaterialCard(m: Material, onClick: () -> Unit, onRemove: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Color.White)
-            .clickable { onClick() }
             .padding(16.dp)
     ) {
         Row(
@@ -372,6 +372,13 @@ private fun MaterialCard(m: Material, onClick: () -> Unit) {
             }
             Text(text = m.tempo, fontSize = 12.sp, color = MutedGray)
         }
+
+        Text(
+            text = "Remover material",
+            color = MutedGray,
+            fontSize = 12.sp,
+            modifier = Modifier.clickable { onRemove() }.padding(vertical = 8.dp)
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
 

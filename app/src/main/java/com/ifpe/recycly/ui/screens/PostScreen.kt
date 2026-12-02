@@ -62,6 +62,7 @@ fun PostScreen(
     var tipo by remember { mutableStateOf("") }
     var descricao by remember { mutableStateOf("") }
     var quantidade by remember { mutableStateOf("") }
+    var localizacao by remember { mutableStateOf("") }
     var posted by remember { mutableStateOf(false) }
 
     val catOpts = listOf(
@@ -187,10 +188,7 @@ fun PostScreen(
                     ) {
                         Text("📍")
                         Spacer(Modifier.width(12.dp))
-                        Text("Vila Madalena, São Paulo — SP", fontSize = 14.sp,
-                            color = BodyGreen, modifier = Modifier.weight(1f))
-                        Text("Alterar", fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                            color = BrandMint)
+                        StyledInput(localizacao, { localizacao = it }, "Informe bairro e cidade")
                     }
                 }
 
@@ -241,7 +239,7 @@ fun PostScreen(
                 .systemBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            val enabled = categoria.isNotEmpty() && tipo.isNotEmpty()
+            val enabled = categoria.isNotEmpty() && tipo.isNotEmpty() && localizacao.isNotBlank()
             Button(
                 onClick = {
                     if (enabled) {
@@ -250,13 +248,14 @@ fun PostScreen(
                             tipo = tipo,
                             descricao = if (descricao.isBlank()) "Sem descrição" else descricao,
                             quantidade = if (quantidade.isBlank()) "~5 kg" else quantidade,
-                            bairro = "Vila Madalena",
-                            cidade = "São Paulo",
-                            distancia = "0,1 km",
+                            bairro = localizacao,
+                            cidade = "",
+                            distancia = "",
                             tempo = "Agora",
                             categoria = categoria,
                             usuario = "Você",
-                            avatar = "VC"
+                            avatar = "VC",
+                            endereco = localizacao
                         )
                         onMaterialCreated?.invoke(newMat)
                         posted = true

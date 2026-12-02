@@ -34,6 +34,7 @@ fun App() {
         Screen.Home -> HomeScreen(
             materials = materialsList,
             onMaterialClick = { screen = Screen.Detail(it) },
+            onRemoveMaterial = { material -> materialsList.removeAll { it.id == material.id } },
             onAddClick = { screen = Screen.Post },
             onProfileClick = { screen = Screen.Profile }
         )
