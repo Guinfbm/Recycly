@@ -56,11 +56,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ifpe.recycly.data.Material
+import com.ifpe.recycly.R
 import com.ifpe.recycly.ui.theme.BrandAmber
 import com.ifpe.recycly.ui.theme.BrandCream
 import com.ifpe.recycly.ui.theme.BrandDeep
@@ -77,6 +81,8 @@ import com.ifpe.recycly.ui.theme.RecyclyMintLight
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.BitmapDescriptor
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
@@ -469,6 +475,7 @@ fun InteractiveMapView(
     onMaterialClick: (Material) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var selectedMaterial by remember { mutableStateOf<Material?>(null) }
     val locatedMaterials = materials.filter { it.latitude != null && it.longitude != null }
     val defaultCenter = LatLng(-23.5631, -46.6815)
@@ -489,6 +496,7 @@ fun InteractiveMapView(
                     state = remember(material.id, position) { MarkerState(position = position) },
                     title = material.tipo,
                     snippet = "${material.bairro} • ${material.quantidade}",
+                    icon = categoryMarkerIcon(context, material.categoria),
                     onClick = {
                         selectedMaterial = material
                         true
@@ -618,4 +626,18 @@ fun InteractiveMapView(
             }
         }
     }
+}
+
+private fun categoryMarkerIcon(context: android.content.Context, category: String): BitmapDescriptor? {
+    val resourceId = when (category.lowercase()) {
+        "plástico" -> R.drawable.material_plastico
+        "eletrônico", "eletronico" -> R.drawable.material_eletronico
+        "papel", "papelão" -> R.drawable.material_papel
+        "vidro" -> R.drawable.material_vidro
+        "metal" -> R.drawable.material_metal
+        else -> return null
+    }
+    val bitmap = BitmapFactory.decodeResource(context.resources, resourceId) ?: return null
+    val scaledBitmap = Bitmap.createScaledBitmap(bitmap, 96, 96, true)
+    return BitmapDescriptorFactory.fromBitmap(scaledBitmap)
 }
