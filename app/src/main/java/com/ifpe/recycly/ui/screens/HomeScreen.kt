@@ -450,6 +450,8 @@ private fun MaterialCard(material: Material, canRemove: Boolean, onClick: () -> 
     }
 }
 
+
+
 @Composable
 fun InteractiveMapView(
     materials: List<Material>,
