@@ -94,6 +94,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 
 @Composable
 fun HomeScreen(
+    currentUserId: String,
     materials: List<Material>,
     onMaterialClick: (Material) -> Unit,
     onRemoveMaterial: (Material) -> Unit,
@@ -335,7 +336,7 @@ fun HomeScreen(
                         items(filteredMaterials, key = { it.id }) { m ->
                             MaterialCard(
                                 material = m,
-                                canRemove = m.usuario == "Você",
+                                canRemove = m.ownerId == currentUserId,
                                 onClick = { onMaterialClick(m) },
                                 onRemove = { onRemoveMaterial(m) }
                             )

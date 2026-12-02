@@ -56,7 +56,7 @@ import com.ifpe.recycly.ui.theme.PaleGreen
 private data class InfoItem(val label: String, val value: String, val icon: String)
 
 @Composable
-fun DetailScreen(material: Material, onBack: () -> Unit) {
+fun DetailScreen(material: Material, currentUserId: String, onBack: () -> Unit, onCollect: (Material) -> Unit) {
     var coletado by remember { mutableStateOf(material.coletado) }
     var interesse by remember { mutableStateOf(false) }
 
@@ -250,7 +250,8 @@ fun DetailScreen(material: Material, onBack: () -> Unit) {
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             Button(
-                onClick = { coletado = !coletado },
+                onClick = { if (!coletado && material.ownerId != currentUserId) onCollect(material) },
+                enabled = !coletado && material.ownerId != currentUserId,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (coletado) PaleGreen else BrandGreen,
@@ -259,7 +260,11 @@ fun DetailScreen(material: Material, onBack: () -> Unit) {
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Text(
-                    if (coletado) "✓ Coleta confirmada" else "Quero coletar este material",
+                    when {
+                        coletado -> "✓ Coleta confirmada"
+                        material.ownerId == currentUserId -> "Sua publicação"
+                        else -> "Quero coletar este material"
+                    },
                     fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
                 )
             }

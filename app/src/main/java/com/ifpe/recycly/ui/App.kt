@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.ifpe.recycly.data.Material
 import com.ifpe.recycly.data.AuthService
+import com.ifpe.recycly.data.MaterialService
+import androidx.compose.runtime.LaunchedEffect
 import com.ifpe.recycly.ui.screens.DetailScreen
 import com.ifpe.recycly.ui.screens.HomeScreen
 import com.ifpe.recycly.ui.screens.OnboardingScreen
@@ -47,6 +49,13 @@ fun App() {
     var userId by remember { mutableStateOf(initialUser?.id.orEmpty()) }
     val scope = rememberCoroutineScope()
     val materialsList = remember { mutableStateListOf<Material>() }
+    var materialError by remember { mutableStateOf("") }
+
+    LaunchedEffect(userId) {
+        if (userId.isNotBlank()) runCatching { MaterialService.list() }
+            .onSuccess { materialsList.clear(); materialsList.addAll(it) }
+            .onFailure { materialError = "Não foi possível carregar os materiais. Confira a conexão e as regras do Firestore." }
+    }
 
     Scaffold(
         bottomBar = {
@@ -75,9 +84,14 @@ fun App() {
             screen = Screen.Home
         }, onLogin = { screen = Screen.Login })
         Screen.Home -> HomeScreen(
+            currentUserId = userId,
             materials = materialsList,
             onMaterialClick = { screen = Screen.Detail(it) },
-            onRemoveMaterial = { material -> materialsList.removeAll { it.id == material.id } },
+            onRemoveMaterial = { material -> scope.launch {
+                runCatching { MaterialService.delete(material, userId) }
+                    .onSuccess { materialsList.removeAll { it.documentId == material.documentId } }
+                    .onFailure { materialError = it.message ?: "Não foi possível apagar a publicação." }
+            } },
             onAddClick = { screen = Screen.Post },
             onProfileClick = { screen = Screen.Profile },
             onLogout = {
@@ -92,21 +106,37 @@ fun App() {
         )
         is Screen.Detail -> DetailScreen(
             material = s.material,
-            onBack = { screen = Screen.Home }
+            currentUserId = userId,
+            onBack = { screen = Screen.Home },
+            onCollect = { material -> scope.launch {
+                runCatching { MaterialService.collect(material, userId) }
+                    .onSuccess { updated ->
+                        val index = materialsList.indexOfFirst { it.documentId == updated.documentId }
+                        if (index >= 0) materialsList[index] = updated.copy(coletado = true, collectedBy = userId)
+                        screen = Screen.Home
+                    }
+                    .onFailure { materialError = it.message ?: "Não foi possível registrar a coleta." }
+            } }
         )
         Screen.Post -> PostScreen(
             onBack = { screen = Screen.Home },
-            onMaterialCreated = { newMat ->
-                materialsList.add(0, newMat)
-                screen = Screen.Home
+            onMaterialCreated = { newMat -> scope.launch {
+                runCatching { MaterialService.create(newMat, userId, userName) }
+                    .onSuccess {
+                        runCatching { MaterialService.list() }.onSuccess { materialsList.clear(); materialsList.addAll(it) }
+                        materialError = ""
+                        screen = Screen.Home
+                    }
+                    .onFailure { materialError = it.message ?: "Não foi possível publicar o material." }
+            }
             }
         )
         Screen.Profile -> ProfileScreen(
             userId = userId,
             initialName = userName,
             email = userEmail,
-            postedMaterials = materialsList.filter { it.usuario == "Você" }.map { it.id },
-            collectedMaterials = emptyList(),
+            postedMaterials = materialsList.filter { it.ownerId == userId }.map { it.id },
+            collectedMaterials = materialsList.filter { it.collectedBy == userId }.map { it.id },
             onBack = { screen = Screen.Home },
             onLogout = {
                 scope.launch {
