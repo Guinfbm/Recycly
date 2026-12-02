@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.Button
@@ -100,6 +101,7 @@ fun HomeScreen(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Todos") }
+    var showOnlyMine by remember { mutableStateOf(false) }
     var activeTab by remember { mutableStateOf("lista") } // "lista" ou "mapa"
 
     val filteredMaterials = materials.filter { item ->
@@ -108,7 +110,7 @@ fun HomeScreen(
                 item.bairro.contains(searchQuery, ignoreCase = true) ||
                 item.descricao.contains(searchQuery, ignoreCase = true) ||
                 item.categoria.contains(searchQuery, ignoreCase = true)
-        matchesCategory && matchesSearch
+        matchesCategory && matchesSearch && (!showOnlyMine || item.usuario == "Você")
     }
     val categories = listOf("Todos") + materials.map { it.categoria }.distinct()
 
@@ -252,6 +254,18 @@ fun HomeScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                item {
+                    val isSelected = showOnlyMine
+                    Box(
+                        modifier = Modifier.clip(CircleShape)
+                            .background(if (isSelected) BrandGreen else PaleGreen)
+                            .clickable { showOnlyMine = !showOnlyMine }
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text("Meus", fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                            color = if (isSelected) BrandLime else DarkGreenText)
+                    }
+                }
                 items(categories) { category ->
                     val isSelected = selectedCategory.equals(category, ignoreCase = true)
                     Box(
@@ -319,7 +333,12 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(filteredMaterials, key = { it.id }) { m ->
-                            MaterialCard(m, onClick = { onMaterialClick(m) }, onRemove = { onRemoveMaterial(m) })
+                            MaterialCard(
+                                material = m,
+                                canRemove = m.usuario == "Você",
+                                onClick = { onMaterialClick(m) },
+                                onRemove = { onRemoveMaterial(m) }
+                            )
                         }
                     }
                 }
@@ -350,7 +369,8 @@ fun HomeScreen(
 }
 
 @Composable
-private fun MaterialCard(m: Material, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun MaterialCard(material: Material, canRemove: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
+    val m = material
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -378,13 +398,6 @@ private fun MaterialCard(m: Material, onClick: () -> Unit, onRemove: () -> Unit)
             }
             Text(text = m.tempo, fontSize = 12.sp, color = MutedGray)
         }
-
-        Text(
-            text = "Remover material",
-            color = MutedGray,
-            fontSize = 12.sp,
-            modifier = Modifier.clickable { onRemove() }.padding(vertical = 8.dp)
-        )
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -430,6 +443,13 @@ private fun MaterialCard(m: Material, onClick: () -> Unit, onRemove: () -> Unit)
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+        }
+        if (canRemove) {
+            androidx.compose.material3.TextButton(onClick = onRemove) {
+                Icon(Icons.Default.Delete, contentDescription = "Apagar meu material")
+                Spacer(Modifier.width(6.dp))
+                Text("Apagar")
             }
         }
     }
