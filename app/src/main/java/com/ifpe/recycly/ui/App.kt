@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.ifpe.recycly.data.Material
-import com.ifpe.recycly.data.SampleData
 import com.ifpe.recycly.ui.screens.DetailScreen
 import com.ifpe.recycly.ui.screens.HomeScreen
 import com.ifpe.recycly.ui.screens.OnboardingScreen
@@ -25,7 +24,7 @@ sealed interface Screen {
 @Composable
 fun App() {
     var screen by remember { mutableStateOf<Screen>(Screen.Onboarding) }
-    val materialsList = remember { mutableStateListOf(*SampleData.materiais.toTypedArray()) }
+    val materialsList = remember { mutableStateListOf<Material>() }
 
     when (val s = screen) {
         Screen.Onboarding -> OnboardingScreen(

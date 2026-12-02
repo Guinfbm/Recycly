@@ -61,7 +61,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ifpe.recycly.data.Material
-import com.ifpe.recycly.data.SampleData
 import com.ifpe.recycly.ui.theme.BrandAmber
 import com.ifpe.recycly.ui.theme.BrandCream
 import com.ifpe.recycly.ui.theme.BrandDeep
@@ -104,6 +103,7 @@ fun HomeScreen(
                 item.categoria.contains(searchQuery, ignoreCase = true)
         matchesCategory && matchesSearch
     }
+    val categories = listOf("Todos") + materials.map { it.categoria }.distinct()
 
     Box(
         modifier = Modifier
@@ -245,7 +245,7 @@ fun HomeScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(SampleData.categorias) { category ->
+                items(categories) { category ->
                     val isSelected = selectedCategory.equals(category, ignoreCase = true)
                     Box(
                         modifier = Modifier
