@@ -12,7 +12,9 @@ val localProperties = Properties().apply {
         localPropertiesFile.inputStream().use { input -> load(input) }
     }
 }
-val mapsApiKey = localProperties.getProperty("GOOGLE_MAPS_API_KEY", "")
+val mapsApiKey = (localProperties.getProperty("GOOGLE_MAPS_API_KEY")
+    ?: localProperties.getProperty("MAPS_API_KEY")
+    ?: "").trim().trim('"', '\'')
 
 android {
     namespace = "com.ifpe.recycly"
