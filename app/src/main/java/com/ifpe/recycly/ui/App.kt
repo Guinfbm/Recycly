@@ -110,9 +110,9 @@ fun App() {
             onBack = { screen = Screen.Home },
             onCollect = { material -> scope.launch {
                 runCatching { MaterialService.collect(material, userId) }
-                    .onSuccess { updated ->
-                        val index = materialsList.indexOfFirst { it.documentId == updated.documentId }
-                        if (index >= 0) materialsList[index] = updated.copy(coletado = true, collectedBy = userId)
+                    .onSuccess {
+                        val index = materialsList.indexOfFirst { it.documentId == material.documentId }
+                        if (index >= 0) materialsList[index] = material.copy(coletado = true, collectedBy = userId)
                         screen = Screen.Home
                     }
                     .onFailure { materialError = it.message ?: "Não foi possível registrar a coleta." }
