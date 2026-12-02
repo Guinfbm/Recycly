@@ -344,11 +344,6 @@ fun HomeScreen(
                 }
             }
 
-            // Bottom Navigation Bar
-            BottomNav(
-                onPost = onAddClick,
-                onProfile = onProfileClick
-            )
         }
 
         // Floating Action Button (+)
@@ -360,7 +355,7 @@ fun HomeScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .systemBarsPadding()
-                .padding(end = 20.dp, bottom = 80.dp)
+                .padding(end = 20.dp, bottom = 16.dp)
                 .size(56.dp)
         ) {
             Text("+", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -456,39 +451,6 @@ private fun MaterialCard(material: Material, canRemove: Boolean, onClick: () -> 
 }
 
 @Composable
-private fun BottomNav(onPost: () -> Unit, onProfile: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.White)
-            .drawBehind {
-                drawLine(PaleGreen, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
-            }
-            .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceAround
-    ) {
-        NavItem("♻️", "Início", selected = true, onClick = {})
-        NavItem("📦", "Postar", selected = false, onClick = onPost)
-        NavItem("👤", "Perfil", selected = false, onClick = onProfile)
-    }
-}
-
-@Composable
-private fun NavItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.clickable { onClick() },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(icon, fontSize = 20.sp)
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) BrandGreen else MutedGray
-        )
-    }
-}
-
 @Composable
 fun InteractiveMapView(
     materials: List<Material>,
