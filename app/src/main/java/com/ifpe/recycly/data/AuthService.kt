@@ -64,6 +64,10 @@ object AuthService {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("session_email").apply()
     }
 
+    suspend fun updateDisplayName(context: Context, name: String) = withContext(Dispatchers.IO) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("user_name", name.trim()).apply()
+    }
+
     private fun passwordHash(password: String, salt: ByteArray): ByteArray {
         val digest = MessageDigest.getInstance("SHA-256")
         var result = digest.digest(salt + password.toByteArray(Charsets.UTF_8))

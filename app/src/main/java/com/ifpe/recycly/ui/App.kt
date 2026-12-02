@@ -43,6 +43,7 @@ fun App() {
     val initialUser = remember { AuthService.currentUser(context) }
     var screen by remember { mutableStateOf<Screen>(if (initialUser != null) Screen.Home else Screen.Login) }
     var userName by remember { mutableStateOf(initialUser?.first.orEmpty()) }
+    var userEmail by remember { mutableStateOf(initialUser?.second.orEmpty()) }
     val scope = rememberCoroutineScope()
     val materialsList = remember { mutableStateListOf<Material>() }
 
@@ -60,8 +61,16 @@ fun App() {
     ) { contentPadding ->
     androidx.compose.foundation.layout.Box(Modifier.padding(contentPadding)) {
     when (val s = screen) {
-        Screen.Login -> LoginScreen(onLogin = { name -> userName = name; screen = Screen.Home }, onRegister = { screen = Screen.Register })
-        Screen.Register -> RegisterScreen(onRegistered = { name -> userName = name; screen = Screen.Home }, onLogin = { screen = Screen.Login })
+        Screen.Login -> LoginScreen(onLogin = { name ->
+            userName = name
+            userEmail = AuthService.currentUser(context)?.second.orEmpty()
+            screen = Screen.Home
+        }, onRegister = { screen = Screen.Register })
+        Screen.Register -> RegisterScreen(onRegistered = { name ->
+            userName = name
+            userEmail = AuthService.currentUser(context)?.second.orEmpty()
+            screen = Screen.Home
+        }, onLogin = { screen = Screen.Login })
         Screen.Home -> HomeScreen(
             materials = materialsList,
             onMaterialClick = { screen = Screen.Detail(it) },
@@ -72,6 +81,7 @@ fun App() {
                 scope.launch {
                     AuthService.logout(context)
                     userName = ""
+                    userEmail = ""
                     screen = Screen.Login
                 }
             }
@@ -87,7 +97,26 @@ fun App() {
                 screen = Screen.Home
             }
         )
-        Screen.Profile -> ProfileScreen(onBack = { screen = Screen.Home })
+        Screen.Profile -> ProfileScreen(
+            userId = userEmail,
+            initialName = userName,
+            email = userEmail,
+            postedMaterials = materialsList.filter { it.usuario == "Você" }.map { it.id },
+            collectedMaterials = emptyList(),
+            onBack = { screen = Screen.Home },
+            onLogout = {
+                scope.launch {
+                    AuthService.logout(context)
+                    userName = ""
+                    userEmail = ""
+                    screen = Screen.Login
+                }
+            },
+            onNameSaved = { newName ->
+                userName = newName
+                scope.launch { AuthService.updateDisplayName(context, newName) }
+            }
+        )
     }
     }
     }
