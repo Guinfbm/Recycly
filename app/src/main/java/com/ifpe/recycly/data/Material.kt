@@ -24,7 +24,9 @@ data class Material(
     val avatar: String = "D",
     val coletado: Boolean = false,
     val contato: String = "(11) 99876-5432",
-    val endereco: String = "Rua das Flores, 123"
+    val endereco: String = "Rua das Flores, 123",
+    val latitude: Double? = null,
+    val longitude: Double? = null
 ) {
     val categoriaEmoji: String
         get() = when (categoria.lowercase()) {

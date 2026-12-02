@@ -19,7 +19,9 @@ object SampleData {
             categoria = "Papel",
             categoriaColorParam = BrandEarth,
             usuario = "Maria Souza",
-            avatar = "MS"
+            avatar = "MS",
+            latitude = -23.5558,
+            longitude = -46.6910
         ),
         Material(
             id = 2,
@@ -33,7 +35,9 @@ object SampleData {
             categoria = "Plástico",
             categoriaColorParam = BrandGreen,
             usuario = "Carlos Lima",
-            avatar = "CL"
+            avatar = "CL",
+            latitude = -23.5673,
+            longitude = -46.7011
         ),
         Material(
             id = 3,
@@ -47,7 +51,9 @@ object SampleData {
             categoria = "Metal",
             categoriaColorParam = BrandMint,
             usuario = "Ana Ferreira",
-            avatar = "AF"
+            avatar = "AF",
+            latitude = -23.5525,
+            longitude = -46.6570
         ),
         Material(
             id = 4,
@@ -61,7 +67,9 @@ object SampleData {
             categoria = "Vidro",
             categoriaColorParam = MidMint,
             usuario = "Pedro Alves",
-            avatar = "PA"
+            avatar = "PA",
+            latitude = -23.5850,
+            longitude = -46.6818
         )
     )
 

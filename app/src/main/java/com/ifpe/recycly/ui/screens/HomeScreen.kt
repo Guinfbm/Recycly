@@ -3,14 +3,10 @@ package com.ifpe.recycly.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -52,7 +47,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,11 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ifpe.recycly.data.Material
@@ -76,19 +67,23 @@ import com.ifpe.recycly.ui.theme.BrandCream
 import com.ifpe.recycly.ui.theme.BrandDeep
 import com.ifpe.recycly.ui.theme.BrandGreen
 import com.ifpe.recycly.ui.theme.BrandLime
-import com.ifpe.recycly.ui.theme.BrandMint
 import com.ifpe.recycly.ui.theme.DarkGreenText
-import com.ifpe.recycly.ui.theme.GrayBg
 import com.ifpe.recycly.ui.theme.LightGreenBg
-import com.ifpe.recycly.ui.theme.LightLime
-import com.ifpe.recycly.ui.theme.MidMint
 import com.ifpe.recycly.ui.theme.MutedGray
 import com.ifpe.recycly.ui.theme.MutedGreen
 import com.ifpe.recycly.ui.theme.PaleGreen
 import com.ifpe.recycly.ui.theme.RecyclyGreen
 import com.ifpe.recycly.ui.theme.RecyclyGreenLight
 import com.ifpe.recycly.ui.theme.RecyclyMintLight
-import kotlin.math.roundToInt
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
 
 @Composable
 fun HomeScreen(
@@ -468,161 +463,80 @@ fun InteractiveMapView(
     modifier: Modifier = Modifier
 ) {
     var selectedMaterial by remember { mutableStateOf<Material?>(null) }
-    var zoomScale by remember { mutableFloatStateOf(1f) }
-    var panOffsetX by remember { mutableFloatStateOf(0f) }
-    var panOffsetY by remember { mutableFloatStateOf(0f) }
-
-    val pinPositions = remember(materials) {
-        val coords = listOf(
-            Pair(0.28f, 0.35f),
-            Pair(0.55f, 0.52f),
-            Pair(0.72f, 0.28f),
-            Pair(0.40f, 0.68f),
-            Pair(0.80f, 0.60f),
-            Pair(0.22f, 0.75f)
-        )
-        materials.mapIndexed { index, mat ->
-            val pos = coords[index % coords.size]
-            mat to pos
-        }
+    val locatedMaterials = materials.filter { it.latitude != null && it.longitude != null }
+    val defaultCenter = LatLng(-23.5631, -46.6815)
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(defaultCenter, 13f)
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .background(LightGreenBg)
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    zoomScale = (zoomScale * zoom).coerceIn(0.8f, 2.5f)
-                    panOffsetX += pan.x
-                    panOffsetY += pan.y
-                }
-            }
-    ) {
-        val w = maxWidth
-        val h = maxHeight
-
-        // Canvas Map Road & Grid Rendering
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val grid = 44.dp.toPx() * zoomScale
-            var x = panOffsetX % grid
-            while (x < size.width) {
-                drawLine(LightLime, Offset(x, 0f), Offset(x, size.height), 1f)
-                x += grid
-            }
-            var y = panOffsetY % grid
-            while (y < size.height) {
-                drawLine(LightLime, Offset(0f, y), Offset(size.width, y), 1f)
-                y += grid
-            }
-
-            // Main Avenues & Rivers
-            drawLine(
-                color = LightLime,
-                start = Offset(0f, size.height * 0.45f + panOffsetY),
-                end = Offset(size.width, size.height * 0.45f + panOffsetY),
-                strokeWidth = 8.dp.toPx() * zoomScale,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = LightLime,
-                start = Offset(size.width * 0.45f + panOffsetX, 0f),
-                end = Offset(size.width * 0.45f + panOffsetX, size.height),
-                strokeWidth = 8.dp.toPx() * zoomScale,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = RecyclyMintLight.copy(alpha = 0.5f),
-                start = Offset(0f, size.height * 0.70f + panOffsetY),
-                end = Offset(size.width, size.height * 0.30f + panOffsetY),
-                strokeWidth = 12.dp.toPx() * zoomScale,
-                cap = StrokeCap.Round
-            )
-        }
-
-        // Material Pins
-        pinPositions.forEach { (mat, pos) ->
-            val pinX = w * pos.first + panOffsetX.dp
-            val pinY = h * pos.second + panOffsetY.dp
-            val isSelected = selectedMaterial?.id == mat.id
-
-            Box(
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            x = (pinX.toPx() - 20.dp.toPx()).roundToInt(),
-                            y = (pinY.toPx() - 20.dp.toPx()).roundToInt()
-                        )
+    Box(modifier = modifier.background(LightGreenBg)) {
+        GoogleMap(
+            modifier = Modifier.fillMaxSize(),
+            cameraPositionState = cameraPositionState,
+            properties = MapProperties(isMyLocationEnabled = false),
+            uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false)
+        ) {
+            locatedMaterials.forEach { material ->
+                val position = LatLng(material.latitude!!, material.longitude!!)
+                Marker(
+                    state = remember(material.id, position) { MarkerState(position = position) },
+                    title = material.tipo,
+                    snippet = "${material.bairro} • ${material.quantidade}",
+                    onClick = {
+                        selectedMaterial = material
+                        true
                     }
-                    .size(if (isSelected) 48.dp else 38.dp)
-                    .clip(CircleShape)
-                    .background(mat.categoriaColor)
-                    .border(
-                        width = if (isSelected) 3.dp else 2.dp,
-                        color = if (isSelected) BrandAmber else Color.White,
-                        shape = CircleShape
-                    )
-                    .clickable { selectedMaterial = mat },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = mat.categoriaEmoji,
-                    fontSize = if (isSelected) 20.sp else 16.sp
                 )
             }
         }
 
-        // Current User Location Pin
-        Box(
-            modifier = Modifier
-                .offset {
-                    IntOffset(
-                        x = (w.toPx() * 0.45f + panOffsetX - 12.dp.toPx()).roundToInt(),
-                        y = (h.toPx() * 0.45f + panOffsetY - 12.dp.toPx()).roundToInt()
-                    )
-                }
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(BrandAmber)
-                .border(4.dp, Color.White, CircleShape)
-        )
-
-        // Floating City Badge Header
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(16.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(BrandGreen.copy(alpha = 0.9f))
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = "📍 São Paulo / Recife • ${materials.size} no mapa",
-                color = BrandLime,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        // Map Control Floating Buttons (Recenter / Zoom)
         Column(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(16.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FloatingActionButton(
                 onClick = {
-                    panOffsetX = 0f
-                    panOffsetY = 0f
-                    zoomScale = 1f
+                    val positions = locatedMaterials.map { LatLng(it.latitude!!, it.longitude!!) }
+                    when (positions.size) {
+                        0 -> Unit
+                        1 -> cameraPositionState.position = CameraPosition.fromLatLngZoom(positions.first(), 15f)
+                        else -> {
+                            val bounds = com.google.android.gms.maps.model.LatLngBounds.builder().apply {
+                                positions.forEach(::include)
+                            }.build()
+                            cameraPositionState.move(CameraUpdateFactory.newLatLngBounds(bounds, 72))
+                        }
+                    }
                 },
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(48.dp),
                 containerColor = Color.White,
                 contentColor = BrandGreen,
                 shape = CircleShape
             ) {
-                Icon(imageVector = Icons.Default.MyLocation, contentDescription = "Centralizar")
+                Icon(imageVector = Icons.Default.MyLocation, contentDescription = "Enquadrar materiais")
             }
+        }
+
+        Box(
+            modifier = Modifier.align(Alignment.TopStart).padding(16.dp)
+                .clip(RoundedCornerShape(12.dp)).background(BrandGreen.copy(alpha = 0.92f))
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "${locatedMaterials.size} de ${materials.size} materiais com localização",
+                color = BrandLime,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        if (locatedMaterials.isEmpty()) {
+            Text(
+                text = "Nenhum material tem coordenadas cadastradas.",
+                modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(12.dp))
+                    .background(Color.White).padding(16.dp),
+                color = BrandDeep
+            )
         }
 
         // Selected Material Popup Card overlay
