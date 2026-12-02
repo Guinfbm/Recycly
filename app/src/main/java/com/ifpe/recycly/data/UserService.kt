@@ -1,10 +1,8 @@
 package com.ifpe.recycly.data
 
-import android.content.Context
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.tasks.await
 
-/** Local profile repository. Replace the persistence here with Cloud Firestore later. */
 data class UserProfile(
     val id: String,
     val nome: String,
@@ -18,33 +16,25 @@ data class UserProfile(
 )
 
 object UserService {
-    private const val PREFS = "recycly_user_profile"
+    private val users get() = FirebaseFirestore.getInstance().collection("users")
 
-    suspend fun load(context: Context, id: String, name: String, email: String): UserProfile = withContext(Dispatchers.IO) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        UserProfile(
-            id = id,
-            nome = prefs.getString("nome", name) ?: name,
-            email = email,
-            telefone = prefs.getString("telefone", "") ?: "",
-            cidade = prefs.getString("cidade", "") ?: "",
-            bairro = prefs.getString("bairro", "") ?: "",
-            sobreMim = prefs.getString("sobre_mim", "") ?: "",
-            postados = prefs.getString("postados", "").orEmpty().split(',').mapNotNull(String::toIntOrNull),
-            coletados = prefs.getString("coletados", "").orEmpty().split(',').mapNotNull(String::toIntOrNull)
-        )
+    suspend fun create(profile: UserProfile) {
+        users.document(profile.id).set(profile).await()
     }
 
-    suspend fun save(context: Context, profile: UserProfile): UserProfile = withContext(Dispatchers.IO) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("nome", profile.nome.trim())
-            .putString("telefone", profile.telefone)
-            .putString("cidade", profile.cidade.trim())
-            .putString("bairro", profile.bairro.trim())
-            .putString("sobre_mim", profile.sobreMim.trim())
-            .putString("postados", profile.postados.joinToString(","))
-            .putString("coletados", profile.coletados.joinToString(","))
-            .apply()
-        profile.copy(nome = profile.nome.trim(), cidade = profile.cidade.trim(), bairro = profile.bairro.trim(), sobreMim = profile.sobreMim.trim())
+    suspend fun load(id: String, name: String, email: String): UserProfile {
+        val snapshot = users.document(id).get().await()
+        val saved = snapshot.toObject(UserProfile::class.java)
+        if (saved != null) return saved
+        return UserProfile(id, name, email).also { create(it) }
+    }
+
+    suspend fun save(profile: UserProfile): UserProfile {
+        val cleaned = profile.copy(
+            nome = profile.nome.trim(), cidade = profile.cidade.trim(),
+            bairro = profile.bairro.trim(), sobreMim = profile.sobreMim.trim()
+        )
+        users.document(cleaned.id).set(cleaned).await()
+        return cleaned
     }
 }

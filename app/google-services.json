@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "292163309524",
+    "project_id": "recycly-4cec9",
+    "storage_bucket": "recycly-4cec9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:292163309524:android:681403b4f00a0213bd1041",
+        "android_client_info": {
+          "package_name": "br.edu.ifpe.recife.tads.recycly"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBBCfoHGToTahiSJEzwXYc8yLCkCr8ed7w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

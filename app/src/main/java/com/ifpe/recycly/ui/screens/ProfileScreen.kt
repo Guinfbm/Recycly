@@ -74,7 +74,7 @@ fun ProfileScreen(
 
     LaunchedEffect(userId, email) {
         loading = true
-        runCatching { UserService.load(context, userId, initialName, email) }
+        runCatching { UserService.load(userId, initialName, email) }
             .onSuccess { loaded ->
                 profile = loaded
                 name = loaded.nome
@@ -136,7 +136,7 @@ fun ProfileScreen(
                             saving = true
                             scope.launch {
                                 runCatching {
-                                    UserService.save(context, current.copy(
+                                    UserService.save(current.copy(
                                         nome = name,
                                         telefone = phone,
                                         cidade = city,

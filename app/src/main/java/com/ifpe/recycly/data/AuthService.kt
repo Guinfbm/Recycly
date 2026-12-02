@@ -1,77 +1,63 @@
 package com.ifpe.recycly.data
 
-import android.content.Context
-import android.util.Base64
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.security.MessageDigest
-import java.security.SecureRandom
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.UserProfileChangeRequest
+import kotlinx.coroutines.tasks.await
 
-/** Temporary local auth store; replace internals with Firebase Auth/Firestore later. */
 object AuthService {
-    private const val PREFS = "recycly_local_auth"
-    private const val ITERATIONS = 120_000
+    data class User(val id: String, val name: String, val email: String)
 
     sealed interface AuthResult {
-        data class Success(val name: String, val email: String) : AuthResult
+        data class Success(val user: User) : AuthResult
         data class Error(val message: String) : AuthResult
     }
 
-    fun currentUser(context: Context): Pair<String, String>? {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val email = prefs.getString("session_email", null) ?: return null
-        val name = prefs.getString("user_name", "") ?: ""
-        return name to email
+    private val auth get() = FirebaseAuth.getInstance()
+
+    fun currentUser(): User? = auth.currentUser?.let {
+        User(it.uid, it.displayName.orEmpty(), it.email.orEmpty())
     }
 
-    suspend fun register(context: Context, name: String, emailInput: String, password: String): AuthResult = withContext(Dispatchers.IO) {
+    suspend fun register(name: String, emailInput: String, password: String): AuthResult {
+        val cleanName = name.trim()
         val email = emailInput.trim().lowercase()
-        if (name.trim().length < 2) return@withContext AuthResult.Error("Informe seu nome completo.")
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) return@withContext AuthResult.Error("Informe um e-mail válido.")
-        if (password.length < 8) return@withContext AuthResult.Error("A senha precisa ter pelo menos 8 caracteres.")
-
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.contains("user_email")) return@withContext AuthResult.Error("Já existe uma conta local. Entre com seu e-mail ou saia da conta atual.")
-        val salt = ByteArray(16).also(SecureRandom()::nextBytes)
-        val hash = passwordHash(password, salt)
-        prefs.edit()
-            .putString("user_name", name.trim())
-            .putString("user_email", email)
-            .putString("password_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-            .putString("password_hash", Base64.encodeToString(hash, Base64.NO_WRAP))
-            .putString("session_email", email)
-            .apply()
-        AuthResult.Success(name.trim(), email)
-    }
-
-    suspend fun login(context: Context, emailInput: String, password: String): AuthResult = withContext(Dispatchers.IO) {
-        val email = emailInput.trim().lowercase()
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val savedEmail = prefs.getString("user_email", null)
-        val saltText = prefs.getString("password_salt", null)
-        val hashText = prefs.getString("password_hash", null)
-        if (savedEmail == null || saltText == null || hashText == null || email != savedEmail) {
-            return@withContext AuthResult.Error("E-mail ou senha incorretos.")
+        if (cleanName.length < 2) return AuthResult.Error("Informe seu nome completo.")
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) return AuthResult.Error("Informe um e-mail válido.")
+        if (password.length < 8) return AuthResult.Error("A senha precisa ter pelo menos 8 caracteres.")
+        return try {
+            val result = auth.createUserWithEmailAndPassword(email, password).await()
+            val firebaseUser = result.user ?: return AuthResult.Error("Não foi possível criar sua conta.")
+            firebaseUser.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(cleanName).build()).await()
+            UserService.create(UserProfile(firebaseUser.uid, cleanName, email))
+            AuthResult.Success(User(firebaseUser.uid, cleanName, email))
+        } catch (error: Exception) {
+            AuthResult.Error(error.toFirebaseMessage())
         }
-        val expected = Base64.decode(hashText, Base64.NO_WRAP)
-        val actual = passwordHash(password, Base64.decode(saltText, Base64.NO_WRAP))
-        if (!MessageDigest.isEqual(expected, actual)) return@withContext AuthResult.Error("E-mail ou senha incorretos.")
-        prefs.edit().putString("session_email", email).apply()
-        AuthResult.Success(prefs.getString("user_name", "") ?: "", email)
     }
 
-    suspend fun logout(context: Context) = withContext(Dispatchers.IO) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("session_email").apply()
+    suspend fun login(emailInput: String, password: String): AuthResult {
+        val email = emailInput.trim().lowercase()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) return AuthResult.Error("Informe um e-mail válido.")
+        if (password.isBlank()) return AuthResult.Error("Informe sua senha.")
+        return try {
+            val user = auth.signInWithEmailAndPassword(email, password).await().user
+                ?: return AuthResult.Error("Não foi possível entrar na conta.")
+            AuthResult.Success(User(user.uid, user.displayName.orEmpty(), user.email.orEmpty()))
+        } catch (error: Exception) {
+            AuthResult.Error(error.toFirebaseMessage())
+        }
     }
 
-    suspend fun updateDisplayName(context: Context, name: String) = withContext(Dispatchers.IO) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("user_name", name.trim()).apply()
+    fun logout() = auth.signOut()
+
+    suspend fun updateDisplayName(name: String) {
+        auth.currentUser?.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(name.trim()).build())?.await()
     }
 
-    private fun passwordHash(password: String, salt: ByteArray): ByteArray {
-        val digest = MessageDigest.getInstance("SHA-256")
-        var result = digest.digest(salt + password.toByteArray(Charsets.UTF_8))
-        repeat(ITERATIONS - 1) { result = digest.digest(result + salt) }
-        return result
+    private fun Exception.toFirebaseMessage(): String = when {
+        message.orEmpty().contains("email address is already", true) -> "Este e-mail já está cadastrado."
+        message.orEmpty().contains("password is invalid", true) || message.orEmpty().contains("no user record", true) || message.orEmpty().contains("invalid credential", true) -> "E-mail ou senha incorretos."
+        message.orEmpty().contains("network", true) -> "Sem conexão. Verifique sua internet e tente novamente."
+        else -> message?.substringAfter(": ") ?: "Não foi possível concluir a operação. Tente novamente."
     }
 }

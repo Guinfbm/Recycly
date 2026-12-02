@@ -35,16 +35,16 @@ import com.ifpe.recycly.ui.theme.BrandGreen
 import kotlinx.coroutines.launch
 
 @Composable
-fun LoginScreen(onLogin: (String) -> Unit, onRegister: () -> Unit) {
+fun LoginScreen(onLogin: (AuthService.User) -> Unit, onRegister: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     AuthForm(title = "Entrar", submitLabel = "Entrar", onSubmit = { context, setLoading, setError ->
         setLoading(true)
         setError("")
-        AuthService.login(context, email, password).also { result ->
+        AuthService.login(email, password).also { result ->
             setLoading(false)
             when (result) {
-                is AuthService.AuthResult.Success -> onLogin(result.name)
+                is AuthService.AuthResult.Success -> onLogin(result.user)
                 is AuthService.AuthResult.Error -> setError(result.message)
             }
         }
@@ -55,7 +55,7 @@ fun LoginScreen(onLogin: (String) -> Unit, onRegister: () -> Unit) {
 }
 
 @Composable
-fun RegisterScreen(onRegistered: (String) -> Unit, onLogin: () -> Unit) {
+fun RegisterScreen(onRegistered: (AuthService.User) -> Unit, onLogin: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -66,10 +66,10 @@ fun RegisterScreen(onRegistered: (String) -> Unit, onLogin: () -> Unit) {
         } else {
             setLoading(true)
             setError("")
-            AuthService.register(context, name, email, password).also { result ->
+            AuthService.register(name, email, password).also { result ->
                 setLoading(false)
                 when (result) {
-                    is AuthService.AuthResult.Success -> onRegistered(result.name)
+                    is AuthService.AuthResult.Success -> onRegistered(result.user)
                     is AuthService.AuthResult.Error -> setError(result.message)
                 }
             }
