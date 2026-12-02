@@ -1,6 +1,7 @@
 package com.ifpe.recycly.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,14 +17,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.ifpe.recycly.data.Material
+import com.ifpe.recycly.data.AuthService
 import com.ifpe.recycly.ui.screens.DetailScreen
 import com.ifpe.recycly.ui.screens.HomeScreen
 import com.ifpe.recycly.ui.screens.OnboardingScreen
 import com.ifpe.recycly.ui.screens.PostScreen
 import com.ifpe.recycly.ui.screens.ProfileScreen
+import com.ifpe.recycly.ui.screens.LoginScreen
+import com.ifpe.recycly.ui.screens.RegisterScreen
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 sealed interface Screen {
-    data object Onboarding : Screen
+    data object Login : Screen
+    data object Register : Screen
     data object Home : Screen
     data class Detail(val material: Material) : Screen
     data object Post : Screen
@@ -32,31 +39,42 @@ sealed interface Screen {
 
 @Composable
 fun App() {
-    var screen by remember { mutableStateOf<Screen>(Screen.Onboarding) }
+    val context = LocalContext.current
+    val initialUser = remember { AuthService.currentUser(context) }
+    var screen by remember { mutableStateOf<Screen>(if (initialUser != null) Screen.Home else Screen.Login) }
+    var userName by remember { mutableStateOf(initialUser?.first.orEmpty()) }
+    val scope = rememberCoroutineScope()
     val materialsList = remember { mutableStateListOf<Material>() }
 
     Scaffold(
         bottomBar = {
+            if (screen !is Screen.Login && screen !is Screen.Register) {
             RecyclyBottomBar(
                 currentScreen = screen,
                 onHome = { screen = Screen.Home },
                 onPost = { screen = Screen.Post },
                 onProfile = { screen = Screen.Profile }
             )
+            }
         }
     ) { contentPadding ->
     androidx.compose.foundation.layout.Box(Modifier.padding(contentPadding)) {
     when (val s = screen) {
-        Screen.Onboarding -> OnboardingScreen(
-            onStartClick = { screen = Screen.Home },
-            onProfileClick = { screen = Screen.Profile }
-        )
+        Screen.Login -> LoginScreen(onLogin = { name -> userName = name; screen = Screen.Home }, onRegister = { screen = Screen.Register })
+        Screen.Register -> RegisterScreen(onRegistered = { name -> userName = name; screen = Screen.Home }, onLogin = { screen = Screen.Login })
         Screen.Home -> HomeScreen(
             materials = materialsList,
             onMaterialClick = { screen = Screen.Detail(it) },
             onRemoveMaterial = { material -> materialsList.removeAll { it.id == material.id } },
             onAddClick = { screen = Screen.Post },
-            onProfileClick = { screen = Screen.Profile }
+            onProfileClick = { screen = Screen.Profile },
+            onLogout = {
+                scope.launch {
+                    AuthService.logout(context)
+                    userName = ""
+                    screen = Screen.Login
+                }
+            }
         )
         is Screen.Detail -> DetailScreen(
             material = s.material,
@@ -78,7 +96,7 @@ fun App() {
 @Composable
 private fun RecyclyBottomBar(currentScreen: Screen, onHome: () -> Unit, onPost: () -> Unit, onProfile: () -> Unit) {
     NavigationBar(containerColor = Color.White, tonalElevation = 2.dp) {
-        NavigationBarItem(selected = currentScreen == Screen.Home || currentScreen == Screen.Onboarding || currentScreen is Screen.Detail,
+        NavigationBarItem(selected = currentScreen == Screen.Home || currentScreen is Screen.Detail,
             onClick = onHome, icon = { Text("♻️") }, label = { Text("Início") })
         NavigationBarItem(selected = currentScreen == Screen.Post, onClick = onPost,
             icon = { Text("📦") }, label = { Text("Postar") })
